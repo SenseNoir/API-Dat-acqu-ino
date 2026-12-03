@@ -19,11 +19,11 @@ const serial = async (
     // conexão com o banco de dados MySQL
     let poolBancoDados = mysql.createPool(
         {
-            host: 'localhost',
-            user: 'root',
-            password: 'Stark110521*',
+            host: '10.18.32.64',
+            user: 'aluno',
+            password: 'Sptech#2024',
             database: 'SenseNoir',
-            port: 3306
+            port: 3307
         }
     ).promise();
 
@@ -58,22 +58,30 @@ const serial = async (
         valoresSensorTemperatura.push(sensorTemperatura);
         valoresSensorUmidade.push(sensorUmidade);
 
-        // insere os dados no banco de dados (se habilitado)
-        if (HABILITAR_OPERACAO_INSERIR) {
+             if (HABILITAR_OPERACAO_INSERIR) {
+            if (Number.isNaN(sensorTemperatura) || Number.isNaN(sensorUmidade)) {
+                console.log('Leitura inválida ignorada:', data);
+                return;
+            }
 
-            // este insert irá inserir os dados na tabela "leitura_sensor"
-            await poolBancoDados.execute(
-                'INSERT INTO leitura_sensor (fk_sensor, temperatura, umidade) VALUES (?, ?, ?)',
-                [2, sensorTemperatura, sensorUmidade]
-            );
-
-            console.log("valores inseridos no banco: ", `${sensorTemperatura}; ${sensorUmidade}`);
+            try {
+                const [resultado] = await poolBancoDados.execute(
+                    `INSERT INTO leitura_sensor (fk_sensor, temperatura, umidade)
+                     SELECT id_sensor, ?, ?
+                     FROM sensor
+                     WHERE ativo = 1
+                       AND (numero_serie = 'DHT-4004' OR numero_serie LIKE 'SIM-%')`,
+                    [sensorTemperatura, sensorUmidade]
+                );
+                console.log(`Linhas inseridas: ${resultado.affectedRows}`);
+            } catch (erro) {
+                console.error('Erro ao inserir:', erro.message);
+            }
         }
     });
 
-    // evento para lidar com erros na comunicação serial
     arduino.on('error', (mensagem) => {
-        console.error(`Erro no arduino (Mensagem: ${mensagem})`);
+        console.error(`Erro no arduino: ${mensagem}`);
     });
 };
 
